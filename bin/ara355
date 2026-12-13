@@ -1,0 +1,49 @@
+#!/bin/sh
+# Lançador do ARA 355 — Teoria de Controle em Tcl.
+# Acha o tclsh via $TCLSH, ~/tcl (compilado em home), PATH ou caminhos
+# usuais; zero pacotes externos, só Tcl core.
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Tcl le os scripts na codificacao do locale; forca UTF-8.
+LC_ALL=C.UTF-8
+export LC_ALL
+
+usar() {
+  # $1 = tclsh; ajusta TCL_LIBRARY/LD_LIBRARY_PATH se for o de home
+  TCLSH_BIN="$1"
+  shift
+  case "$TCLSH_BIN" in
+    */tcl/bin/*)
+      RAIZ_TCL=$(dirname "$(dirname "$TCLSH_BIN")")
+      for lib in "$RAIZ_TCL"/lib/tcl8.* "$RAIZ_TCL"/lib/tcl9.*; do
+        if [ -d "$lib" ]; then TCL_LIBRARY="$lib"; export TCL_LIBRARY; fi
+      done
+      LD_LIBRARY_PATH="$RAIZ_TCL/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+      export LD_LIBRARY_PATH
+      ;;
+  esac
+  exec "$TCLSH_BIN" "$DIR/src/main.tcl" "$@"
+}
+
+if [ -n "${TCLSH:-}" ] && [ -x "$TCLSH" ]; then
+  usar "$TCLSH" "$@"
+fi
+for candidato in \
+  ${HOME:+"$HOME/tcl/bin/tclsh8.6"} \
+  ${HOME:+"$HOME/tcl/bin/tclsh"} \
+  "$DIR/../../tcl/bin/tclsh8.6" \
+  "$DIR/../../tcl/bin/tclsh"; do
+  if [ -n "$candidato" ] && [ -x "$candidato" ]; then
+    usar "$candidato" "$@"
+  fi
+done
+if command -v tclsh >/dev/null 2>&1; then
+  exec tclsh "$DIR/src/main.tcl" "$@"
+fi
+for candidato in /usr/bin/tclsh /usr/local/bin/tclsh /opt/homebrew/bin/tclsh; do
+  if [ -x "$candidato" ]; then
+    exec "$candidato" "$DIR/src/main.tcl" "$@"
+  fi
+done
+echo "Erro: tclsh não encontrado (procurei \$TCLSH, ~/tcl, PATH e caminhos usuais)." >&2
+echo "Instale o Tcl 8.6+ (ex.: apt-get install tcl)." >&2
+exit 1
